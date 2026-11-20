@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name                bilibili直播净化
 // @namespace           https://github.com/lzghzr/GreasemonkeyJS
-// @version             4.3.12
+// @version             4.3.13
 // @author              lzghzr
 // @description         增强直播屏蔽功能, 提高直播观看体验
 // @icon                data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIHN0cm9rZT0iIzAwYWVlYyIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PHRleHQgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgU0MiIGZvbnQtc2l6ZT0iMjIiIHg9IjUiIHk9IjIzIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMCIgZmlsbD0iIzAwYWVlYyI+5ruaPC90ZXh0Pjwvc3ZnPg==
@@ -1017,6 +1017,8 @@ $<mut_n>("text",{attrs:{"font-family":"Noto Sans CJK SC","font-size":"14",x:"5",
 }
 /* 跨房 */
 .uni-live-prefix-tag,
+/* 房间信息 */
+.chat-history-panel .room-entry-intro,
 /* 目前只看到冲榜提示 */
 .chat-history-panel #all-guide-cards,
 /* 聊天下方滚动消息，进场、点赞之类的 */
@@ -1207,6 +1209,8 @@ $<mut_n>("text",{attrs:{"font-family":"Noto Sans CJK SC","font-size":"14",x:"5",
 #head-info-vm .gift-planet-entry,
 /* 活动榜 */
 #head-info-vm .activity-entry,
+/* 直播间顶部活动挂件 */
+#head-info-vm .activity-gather-entry.activity-pendant,
 /* 粉丝团  */
 #head-info-vm .follow-ctnr,
 /* 头像框 */
@@ -1379,28 +1383,29 @@ body:not(.player-full-win):has(iframe[src*="live-lottery"])[style*="overflow: hi
       return
     }
 
+    const isNewUI = addedNode.closest('.block-setting-ctnr') !== null
     const changeListener = (itemHTML: HTMLLIElement, x: string) => {
       const itemSpan = <HTMLSpanElement>itemHTML.querySelector('span')
       const itemInput = <HTMLInputElement>itemHTML.querySelector('input')
+      const updateCheckBox = () => {
+        if (isNewUI) {
+          itemSpan.classList.toggle('checked', itemInput.checked)
+        }
+        else {
+          itemSpan.classList.toggle('checkbox-selected', itemInput.checked)
+          itemSpan.classList.toggle('checkbox-default', !itemInput.checked)
+        }
+      }
 
       itemInput.checked = this.config.menu[x].enable
-      itemInput.checked ? selectedCheckBox(itemSpan) : defaultCheckBox(itemSpan)
+      updateCheckBox()
 
-      itemInput.addEventListener('change', ev => {
-        const evt = <HTMLInputElement>ev.target
-        evt.checked ? selectedCheckBox(itemSpan) : defaultCheckBox(itemSpan)
-        this.config.menu[x].enable = evt.checked
+      itemInput.addEventListener('change', () => {
+        updateCheckBox()
+        this.config.menu[x].enable = itemInput.checked
         GM_setValue('blnvConfig', encodeURI(JSON.stringify(this.config)))
         this.changeCSS()
       })
-    }
-    const selectedCheckBox = (spanClone: HTMLSpanElement) => {
-      spanClone.classList.remove('checkbox-default')
-      spanClone.classList.add('checkbox-selected')
-    }
-    const defaultCheckBox = (spanClone: HTMLSpanElement) => {
-      spanClone.classList.remove('checkbox-selected')
-      spanClone.classList.add('checkbox-default')
     }
 
     const itemHTML = <HTMLLIElement>(<HTMLLIElement>elmUList.firstElementChild).cloneNode(true)
@@ -1461,6 +1466,33 @@ body:not(.player-full-win):has(iframe[src*="live-lottery"])[style*="overflow: hi
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 新版屏蔽设置：列表单独滚动，保留底部全选 */
+.block-setting-ctnr .block-effect-ctnr > .list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  overflow-y: auto;
+}
+.block-setting-ctnr .block-effect-ctnr .item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  padding-inline: 0 2px;
+}
+.block-setting-ctnr .block-effect-ctnr .item .cb-icon {
+  margin-left: 0;
+  pointer-events: none;
+}
+.block-setting-ctnr .block-effect-ctnr .item input,
+.block-setting-ctnr .block-effect-ctnr > .select-all-row {
+  flex-shrink: 0;
+}
+.block-setting-ctnr .block-effect-ctnr .item label {
+  width: auto;
+  white-space: normal;
 }
 /* 隐藏网页全屏榜单 */
 .player-full-win .rank-list-section {
